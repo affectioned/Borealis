@@ -38,6 +38,19 @@ Look at the [Borealis Wiki](https://github.com/Nyabsi/Borealis/wiki) for further
 | VIVE Controller (2018) | HTC | Controller | ✅ |
 | Index Controller | Valve | Controller | ✅ |
 
+## Which FPGA file?
+
+The Aurora download has a file for each of these devices. Flash it as `ice40`, as described in [Installing](https://github.com/Nyabsi/Borealis/wiki/Installing).
+
+| Product | File |
+| --- | --- |
+| Tundra Tracker | `aurora-tundra.fw` |
+| VIVE Tracker (2018) | `ice40cm_hdk_20181219v2_26.fw` |
+| VIVE Tracker 3.0 | `aurora-vive3.fw` |
+| Index Controller | `aurora-index.fw` |
+
+The VIVE Tracker (2018) needs the unpatched file: its light sensors (TS4231) can already sleep with it, and Borealis leaves the power saving off if the design is a patched one. The design it ships with, 2.19, is too old for that.
+
 ## License
 
 This software is licensed under the Mozilla Public License 2.0 (MPL-2.0), see [LICENSE](LICENSE) for more details.
