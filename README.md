@@ -1,4 +1,25 @@
-# Borealis
+# Borealis (unofficial fork)
+
+This is an unofficial fork of [Borealis](https://github.com/Nyabsi/Borealis) by Nyabsi, who wrote the firmware. All credit for it goes there. It follows the original and adds a few changes of our own.
+
+## What's different here?
+
+| Change | Status |
+| --- | --- |
+| A tracker on a weak USB port or hub asks for less power when the port keeps cutting out, instead of retrying 500 mA forever | Simulated only, **not tested on a tracker yet** |
+| A table of [which FPGA file](#which-fpga-file) each device needs | The VIVE Tracker (2018) file was flashed to three trackers and the power saving turned on; tracking is not tested yet |
+
+## Why isn't this in the original?
+
+We haven't sent these changes to the original project. Its [contribution rules](https://github.com/Nyabsi/Borealis/blob/master/CONTRIBUTING.md) ask for pull request descriptions written without AI, and for a public email address on every commit. We write our code and text with the help of AI and prefer to stay anonymous, so we keep our changes here. That's the project's choice to make, and we respect it.
+
+The changes are under the same licence, so anyone may take them, the original project included.
+
+Please report problems with this fork here, not to the original project.
+
+---
+
+# About Borealis
 
 > [!TIP]
 > Please consider [buying me a coffee](https://ko-fi.com/nyabsi). These things, they take time.
