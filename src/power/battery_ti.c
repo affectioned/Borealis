@@ -43,9 +43,6 @@ enum {
 	TEMPERATURE = 0x1000
 };
 
-#define HOST_MA 500      /* what USB allows a device that is set up */
-#define HOST_WEAK_MA 150 /* the charger has no step between the two */
-#define HOST_MIN_MA 100
 #define DROPS 3      /* this many in a row make a port weak */
 #define DROP_MS 1000 /* later than this, something else cut the power */
 
@@ -75,9 +72,8 @@ static struct ti {
 	uint16_t cold_c;
 	uint32_t cold_ma;
 	uint32_t usb_ma, adapter_ma;
-	uint16_t host_ma; /* what to draw from a computer or a hub */
-	uint8_t drops;    /* how often it failed right after host_ma was set */
-	uint32_t set_at;  /* when that was, 0 if it isn't pending */
+	uint8_t drops;   /* how often a port failed right after set_at */
+	uint32_t set_at; /* when the input limit was set */
 	uint16_t hot_c, hot_ma;
 	uint8_t critical_percent;
 	uint16_t gauge_firmware;
@@ -288,33 +284,28 @@ static bool from_host(void)
 	return s.vbus == VBUS_HOST || s.vbus == VBUS_OTG;
 }
 
-/* a port that can't give host_ma loses its power moments after it is set */
+/* a port that can't give what we draw loses its power moments later */
 static void host_dropped(void)
 {
-	bool soon = s.set_at && xTaskGetTickCount() - s.set_at < DROP_MS;
-
-	s.set_at = 0;
-	if (!soon) {
-		s.drops = 0;
-		return;
-	}
-
-	if (s.host_ma == HOST_MIN_MA || ++s.drops < DROPS)
-		return;
-
-	s.drops = 0;
-	s.host_ma = s.host_ma == HOST_MA ? HOST_WEAK_MA : HOST_MIN_MA;
-	debug_log("BM: weak USB port, trying %d mA\n", s.host_ma);
+	if (xTaskGetTickCount() - s.set_at >= DROP_MS)
+		s.drops -= s.drops % DROPS;
+	else if (s.drops < 2 * DROPS)
+		s.drops++;
 }
 
 static void charge_rate(void)
 {
 	int32_t ma = (int32_t)s.charge_ma;
 
-	if (s.power_good && from_host() && input_limit() != s.host_ma) {
-		debug_log("Setting input current limit to %d\n", s.host_ma);
-		bq24_set_input_ma(s.host_ma);
-		s.set_at = xTaskGetTickCount() | 1; /* never 0 */
+	/* the charger has no step between 150 and 500 */
+	uint16_t host_ma = s.drops < DROPS     ? 500 :
+	                   s.drops < 2 * DROPS ? 150 :
+	                                         100;
+
+	if (s.power_good && from_host() && input_limit() != host_ma) {
+		debug_log("Setting input current limit to %d\n", host_ma);
+		bq24_set_input_ma(host_ma);
+		s.set_at = xTaskGetTickCount();
 	}
 
 	if (s.celsius < (int16_t)s.cold_c) {
@@ -504,9 +495,7 @@ void battery_ti_event(uint16_t what)
 		break;
 	case USB_OUT:
 		s.usb_set_up = 0;
-		s.host_ma = HOST_MA; /* the next port may be better */
-		s.drops = 0;
-		s.set_at = 0;
+		s.drops = 0; /* the next port may be better */
 		break;
 	case USB_SET_UP:
 		s.usb_set_up = 1;
@@ -716,7 +705,6 @@ void battery_ti_start(void)
 	s.limit_code = 0;
 	s.power_bad = 3;
 	s.charging = BQ24_CHARGE_NOT_READ;
-	s.host_ma = HOST_MA;
 	s.on = 1;
 
 	if (started)
