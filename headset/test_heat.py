@@ -5,7 +5,7 @@
 
     python -m pip install unicorn
     python headset/test_heat.py VALVE.fw"""
-import ctypes,os,random,struct,sys
+import ctypes,os,random,re,struct,sys
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.path.join(HERE,'..','tools'))
 import patch_headset as P
 from unicorn import *; from unicorn.arm_const import *
@@ -41,9 +41,13 @@ class M:
         elif a==0x41c1bc: s.ret(1)
         elif a==0x43c138: s.ret(1000)
         elif a==0x42a664: s.ret()
-        elif a==0x42a64e: s.log.append(s.cs(r[0])%tuple(x if x<1<<31 else x-(1<<32) for x in r[1:1+s.cs(r[0]).count('%')])); s.ret()
+        elif a==0x42a64e: s.log.append(s.say(r)); s.ret()
+    def say(s,r):
+        f=s.cs(r[0]); k=[x for x in re.findall('%(.)',f) if x!='%']; sp=s.u.reg_read(UC_ARM_REG_SP)
+        v=(r[1:]+list(struct.unpack('<4I',s.u.mem_read(sp,16))))[:len(k)]  # three in registers, the rest on the stack
+        return f%tuple(s.cs(x) if c=='s' else x-(x>>31<<32) for c,x in zip(k,v))
     def mw(s,u,t,a,n,v,_):
-        if s.ours and not (0x20020000<=a<0x20028000): s.bad.append(hex(a))
+        if s.ours and not (0x20027000<=a<0x20028000): s.bad.append(hex(a))
     ours=False
     def call(s,f,*a):
         u=s.u; sp=0x20027c00; u.reg_write(UC_ARM_REG_SP,sp)
@@ -85,4 +89,24 @@ b.b(0x2001c379,20); [tick(40) for _ in range(30)]; assert b.rb(0x2001c379)==0
 b.b(0x20003a7a,0); assert tick(90)==(1,0); b.b(0x20003a7a,1); print('screens off: no backlight update')
 b.b(0x2001c379,255); assert tick(50)[0]<255; 
 print('log:',b.log[:2]); print('memory it writes outside the stack:',sorted(set(b.bad)))
+def line(t,img=b):
+    w=t.split(); u=img.u; p=0x20024000; at=[]
+    for i,x in enumerate(w): u.mem_write(p+64+i*32,x.encode()+b'\0'); at.append(p+64+i*32)
+    u.mem_write(p,struct.pack('<%dI'%len(at),*at)); img.log=[]; img.ours=True; img.call(0x42A9E0,len(w),p); img.ours=False; return ''.join(img.log)
+for x in(a,b): assert line('nonsense 1',x).strip()=='Unknown Command nonsense',x.log
+u=b.u; random.seed(2); b.b(0x20003a7a,1); tick(60)
+for k in range(300):  # whatever is in that memory at power on
+    u.mem_write(0x20022000,bytes(random.randrange(256) for _ in range(20))); b.b(0x2001c379,0); assert tick(64)[0]==0 and tick(90)[0]==1
+b.b(0x2001c379,0); u.mem_write(0x20022000,bytes(20)); tick(60)
+print(line('heat').strip()); assert line('heat').startswith('heat: mode 0, 60 C, hottest 60, 0% dimmer, start 65, full 80, most 40')
+assert ' 30% dimmer' in line('heat fixed 30') and b.rb(0x2001c379)==30 and b.rb(0x2001c371)==1
+for t in(20,70,99): assert all(tick(t)[0]==30 for _ in range(20)),t
+assert all(tick(70,1)[0]==30 for _ in range(5))
+assert ' 0% dimmer' in line('heat off'); assert all(tick(99)[0]==0 for _ in range(20))
+assert 'start 50, full 60, most 20' in line('heat set 50 60 20'); assert [tick(99)[0] for _ in range(30)][-1]==20
+assert 'start 50' in line('heat auto')
+for x in('heat fixed 81','heat fixed','heat fixed -1','heat fixed 3x','heat fixed 9999','heat set 80 65 40','heat set 65 80 81','heat set 65 80 0','heat set 20 80 40','heat set 65 101 40','heat set 65 80','heat off now','heat what'):
+    before=bytes(u.mem_read(0x20022000,11)); assert line(x).startswith('heat | '),x; assert bytes(u.mem_read(0x20022000,11))==before,x
+line('heat auto'); b.log=[]; [tick(45) for _ in range(120)]; m=[x for x in b.log if 'heat' in x]; print('10 minutes at 45 C:',len(m),'lines, like',m[-1].strip()); assert 9<=len(m)<=12
+print('live settings: all as expected; writes only',sorted(set(b.bad)))
 print('all passed')

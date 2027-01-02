@@ -18,6 +18,7 @@ SHA = 'df31ea8f31a1e5c14b5ca6f9a6f4296b22875be7a486748b67e5d88ec8a5839f'        
 HERE = os.path.dirname(os.path.abspath(__file__))
 # where it goes in: address, what Valve has there, which of ours is called instead
 SENSOR = (0x41EC34, '16f020fc')
+COMMAND = (0x42AA2C, '3168bde8f0470aa0fff70bbe')  # its answer to an unknown console command
 LIGHT = [(a, '94ed090a') for a in (0x42F984, 0x42F992, 0x42FE02, 0x42FE18)]
 
 
@@ -41,13 +42,13 @@ def pack(raw, foot):
     return p + f + struct.pack('<I', zlib.crc32(f + bytes(4)))
 
 
-def bl(at, to):
-    """the Thumb call instruction"""
+def bl(at, to, back=True):
+    """the Thumb call instruction, or the jump that doesn't come back"""
     o = to - (at + 4)
     if o % 2 or not -(1 << 24) <= o < 1 << 24:
         raise PatchError('too far to call')
     s, i1, i2 = (o >> 24) & 1, (o >> 23) & 1, (o >> 22) & 1
-    return struct.pack('<2H', 0xF000 | s << 10 | (o >> 12) & 0x3FF, 0xD000 | (1 ^ i1 ^ s) << 13 | (1 ^ i2 ^ s) << 11 | (o >> 1) & 0x7FF)
+    return struct.pack('<2H', 0xF000 | s << 10 | (o >> 12) & 0x3FF, (0xD000 if back else 0x9000) | (1 ^ i1 ^ s) << 13 | (1 ^ i2 ^ s) << 11 | (o >> 1) & 0x7FF)
 
 
 def patch(raw, code, start=65, full=80, most=40):
@@ -55,7 +56,7 @@ def patch(raw, code, start=65, full=80, most=40):
         raise PatchError('this is not the 2021-06-15 headset firmware (v1623823641), so nothing was changed')
     if not 40 <= start < full <= 100 or not 1 <= most <= 80:
         raise PatchError('use 40 to 100 degrees with --start below --full, and 1 to 80 percent')
-    magic, _, _, _, _, tick, light = struct.unpack_from('<I2h2H2I', code)
+    magic, _, _, _, _, tick, light, command = struct.unpack_from('<I2h2H3I', code)
     if magic != 0x54414548:
         raise PatchError('heat.bin is damaged')
     code = bytearray(code)
@@ -65,6 +66,11 @@ def patch(raw, code, start=65, full=80, most=40):
         if out[a - BASE:a - BASE + 4].hex() != was:
             raise PatchError('unexpected code at 0x%x' % a)
         out[a - BASE:a - BASE + 4] = bl(a, to & ~1)
+    a, was = COMMAND
+    if out[a - BASE:a - BASE + 12].hex() != was:
+        raise PatchError('unexpected code at 0x%x' % a)
+    # mov r1, r6; mov r0, r10; pop.w {r4-r10, lr}; b.w ours
+    out[a - BASE:a - BASE + 12] = bytes.fromhex('31465046bde8f047') + bl(a + 8, command & ~1, back=False)
     out += code
     if len(out) > ROOM:
         raise PatchError('too big')

@@ -102,6 +102,8 @@ The Index headset measures the temperature at its display chip every 5 seconds, 
 
     python tools/patch_headset.py VALVE.fw headset-heat.fw --start 65 --full 80 --most 40
 
+The limits can also be changed while you wear it, through the headset's USB console: `heat` shows the state, `heat off` and `heat auto` turn it off and on, `heat fixed 30` dims by 30 % at once, and `heat set 65 80 40` sets start, full and most. They last until the headset loses power. It also logs its temperature once a minute. These commands have only run in the emulator so far.
+
 It writes a new file and doesn't touch the headset. `headset/test_heat.py` runs Valve's backlight code in an emulator, stock and patched, and checks that a dimmed headset sets its backlight exactly as Valve's firmware does at that lower brightness.
 
 ## Which FPGA file?
