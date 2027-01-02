@@ -12,6 +12,7 @@ Everything goes through feature reports on the tracker's first USB interface."""
 import glob, os, struct, sys, time
 
 VID, PID = 0x28DE, 0x2300
+RECEIVER_PID = 0x2102
 
 # ---- reports on the first interface ----
 R_VERSION = 0x05        # GET: firmware, radio and FPGA versions, hardware ID
@@ -103,8 +104,8 @@ class _Hidapi:
         self.d.close()
 
 
-def _interfaces():
-    """(serial, interface number, opener) for every interface of every Tundra Tracker."""
+def _interfaces(pid=PID):
+    """(serial, interface number, opener) for every interface of every Tundra Tracker (or receiver)."""
     out = []
     if sys.platform.startswith('linux') and glob.glob('/sys/class/hidraw/hidraw*'):
         for h in sorted(glob.glob('/sys/class/hidraw/hidraw*')):
@@ -112,7 +113,7 @@ def _interfaces():
                 u = open(h + '/device/uevent').read()
             except OSError:
                 continue
-            if '%08X:%08X' % (VID, PID) not in u.upper():
+            if '%08X:%08X' % (VID, pid) not in u.upper():
                 continue
             serial = next((l.split('=', 1)[1] for l in u.splitlines() if l.startswith('HID_UNIQ=')), '?')
             n = int(os.path.realpath(h + '/device/..').rsplit('.', 1)[-1])
@@ -123,7 +124,7 @@ def _interfaces():
         import hid
     except ImportError:
         raise TrackerError('the hidapi package is not installed: python -m pip install hidapi')
-    for i in hid.enumerate(VID, PID):
+    for i in hid.enumerate(VID, pid):
         p = i['path']
         out.append((i.get('serial_number') or '?', i.get('interface_number', 0), p.decode('latin1') if isinstance(p, bytes) else str(p), lambda p=p: _Hidapi(hid, p)))
     return out
@@ -266,6 +267,35 @@ class Tracker:
         if r[0] != R_FACTORY or r[1] != 0xA5 or r[2] not in (what, 0xFF):
             raise TrackerError('no answer to factory request %d: the debug interface is off (device.py debug on)' % what)
         return r
+
+
+class Wireless(Tracker):
+    """The device connected to a receiver. The receiver passes a report on to the device under the same number
+    and refuses a GET until the answer is back, so everything but the stored settings works as over USB."""
+
+    def __init__(self, receiver):
+        found = [x for x in _interfaces(RECEIVER_PID) if x[0] == receiver and x[1] in (0, -1)]
+        if not found:
+            raise TrackerError('no receiver %s found' % receiver)
+        self.serial, _, self.where, opener = found[0]
+        self.dev = opener()
+
+    def get(self, report, tries=60):
+        """An answer that belongs to another request is not taken."""
+        end = time.time() + tries * 0.025
+        while time.time() < end:
+            try:
+                b = self.dev.get(report)
+                if b[0] == report:
+                    return b
+            except OSError:
+                pass
+            time.sleep(0.01)
+        raise TrackerError('no answer to report 0x%02x over the radio' % report)
+
+
+def receivers():
+    return sorted({s for s, n, _, _ in _interfaces(RECEIVER_PID) if n in (0, -1)})
 
 
 def describe_event(k, r):
