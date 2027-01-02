@@ -7,6 +7,8 @@ This is an unofficial fork of [Borealis](https://github.com/Nyabsi/Borealis) by 
 | Change | Status |
 | --- | --- |
 | A tracker on a weak USB port or hub asks for less power when the port keeps cutting out, instead of retrying 500 mA forever | Simulated only, **not tested on a tracker yet** |
+| An Index Controller no longer switches off because its battery voltage dips for a moment | Simulated only, **not tested on a controller yet** |
+| [Flash one device](#flashing-one-device-without-unplugging-the-others) while the others stay plugged in | Simulated only, **not tested on a real device yet** |
 | A table of [which FPGA file](#which-fpga-file) each device needs | The VIVE Tracker (2018) file was flashed to three trackers and the power saving turned on; tracking is not tested yet |
 
 ## Why isn't this in the original?
@@ -58,6 +60,17 @@ Look at the [Borealis Wiki](https://github.com/Nyabsi/Borealis/wiki) for further
 | eteeTracker SteamVR | TG0 | Tracker | ✅ |
 | VIVE Controller (2018) | HTC | Controller | ✅ |
 | Index Controller | Valve | Controller | ✅ |
+
+## Flashing one device without unplugging the others
+
+`tools/flash.py` flashes the device whose serial number you give it, and no other. It picks the right files for that device, saves its calibration first, and refuses headsets and files made for something else. It needs Windows, SteamVR (installed, but closed) and `python -m pip install hidapi`.
+
+```
+python tools/flash.py list
+python tools/flash.py LHR-XXXXXXXX path/to/aurora path/to/borealis
+```
+
+Tested with pretend devices only, **not on a real one yet**. It knows the Index Controller, the VIVE Tracker (2018) and the VIVE Tracker 3.0.
 
 ## Which FPGA file?
 
