@@ -46,6 +46,11 @@ enum {
 #define DROPS 3      /* this many in a row make a port weak */
 #define DROP_MS 1000 /* later than this, something else cut the power */
 
+/* a worn battery dips under load, so a low voltage has to last */
+#define LOW_MS 2000
+#define LOW_LOOK_MS 500
+#define LOW_NOW_MV 3100 /* but not below this */
+
 /* what is known; compared with a copy from before each event */
 static struct ti {
 	uint8_t on;        /* found the charger */
@@ -68,6 +73,8 @@ static struct ti {
 	uint16_t off_mv;
 	uint16_t limit_ma;
 	uint16_t critical_mv;
+	uint8_t low;     /* the voltage is */
+	uint32_t low_at; /* since when */
 	uint32_t charge_ma;
 	uint16_t cold_c;
 	uint32_t cold_ma;
@@ -165,9 +172,15 @@ static bool under(uint16_t limit_mv, uint8_t limit_percent, const char *say)
 	return low;
 }
 
+static bool low_lasts(void)
+{
+	return s.low && xTaskGetTickCount() - s.low_at >= LOW_MS;
+}
+
 bool battery_ti_low(void)
 {
-	return under(s.off_mv, s.off_percent, "PM: Low Batt - %d%% - %d mV\n");
+	return under(low_lasts() ? s.off_mv : LOW_NOW_MV, s.off_percent,
+	             "PM: Low Batt - %d%% - %d mV\n");
 }
 
 bool battery_ti_critical(void)
@@ -363,12 +376,24 @@ static void charger_irq(void)
 	battery_ti_look();
 }
 
+static void low_look(void)
+{
+	if (s.mv <= 2000 || s.mv >= s.off_mv)
+		s.low = 0;
+	else if (!s.low) {
+		s.low = 1;
+		s.low_at = xTaskGetTickCount();
+	} else if (low_lasts())
+		battery_notify(BATTERY_LEVEL);
+}
+
 static void look(void) /* asks the gauge and the charger */
 {
 	if (!(s.on || s.gauge) || !bq27_ok())
 		return;
 
 	battery_look();
+	low_look();
 	s.ma = (int16_t)bq27_average_ma();
 	s.mah = bq27_remaining_mah();
 	s.cycles = bq27_cycles();
@@ -685,9 +710,10 @@ void battery_ti_begin(void)
 
 void battery_ti_step(void)
 {
-	uint16_t what = 0;
-	if (xQueueReceive(events, &what, portMAX_DELAY) == pdTRUE &&
-	    (s.on || s.gauge)) {
+	uint16_t what = LOOK;
+	BaseType_t got = xQueueReceive(events, &what,
+	                               s.low ? LOW_LOOK_MS : portMAX_DELAY);
+	if ((got == pdTRUE || s.low) && (s.on || s.gauge)) {
 		battery_ti_event(what);
 		battery_ti_sync();
 	}
