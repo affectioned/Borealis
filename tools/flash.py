@@ -14,7 +14,7 @@ Options: --dry-run   only show what would be done
 
 Headsets and anything else Borealis has no firmware for are refused. The device's calibration is saved in
 the current folder first. Close SteamVR, and keep the cable in until it says "done"."""
-import os, re, struct, subprocess, sys, time
+import json, os, re, struct, subprocess, sys, time, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # usb.py, next to this
 from usb import PID, VID, Tracker, TrackerError, serials
 
@@ -93,15 +93,21 @@ def wait_for(serial, pid, seconds):
 
 
 def save_calibration(serial):
+    """as it is, for settings.py restore, and readable"""
     with Tracker(serial) as t:
-        data = t.settings_read()
-    data = data.encode() if isinstance(data, str) else bytes(data)
-    if serial.encode() not in data:
+        raw = t.settings_read()
+    try:
+        text = zlib.decompress(raw)
+        fits = json.loads(text).get('device_serial_number') == serial
+    except (ValueError, AttributeError, zlib.error):
+        fits = False
+    if not fits:
         raise Stop('could not read the calibration, so nothing was flashed')
-    name = '%s-config-%s.json' % (serial, time.strftime('%Y%m%d-%H%M%S'))
-    with open(name, 'xb') as f:
-        f.write(data)
-    print('calibration saved:', os.path.abspath(name))
+    name = os.path.abspath('%s-config-%s' % (serial, time.strftime('%Y%m%d-%H%M%S')))
+    for path, data in ((name, raw), (name + '.json', text)):
+        with open(path, 'xb') as f:
+            f.write(data)
+    print('calibration saved:', name)
 
 
 def flash(serial, hwid, target, path, tool):
