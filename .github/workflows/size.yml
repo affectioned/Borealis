@@ -1,0 +1,30 @@
+name: Size
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  IMAGE: borealis-dev:ci
+jobs:
+  size:
+    name: Size of the Index Controller build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/toolchain
+        with:
+          tag: ${{ env.IMAGE }}
+      - name: Build each variant
+        run: |
+          build() {
+            echo "### $1: $2"
+            docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work/firmware -w /work/firmware \
+              "$IMAGE" make -j"$(nproc)" BOARD_TYPE=index_controller OUT="out-$1" EXTRA="$2" > "$1.log" 2>&1 \
+              && tail -n 3 "$1.log" | sed "s/^/SIZE $1 /" || { echo "FAILED $1"; grep -iE "error|overflow" "$1.log" | head -8; }
+          }
+          build plain ""
+          build oz "-Oz"
+          build lto "-flto"
+          build oz-lto "-Oz -flto"
+          docker run --rm -v "$PWD":/work/firmware -w /work/firmware "$IMAGE" \
+            llvm-nm --size-sort --reverse-sort --print-size out-plain/firmware.elf | head -45 | sed "s/^/SYM /"

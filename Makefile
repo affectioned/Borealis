@@ -126,6 +126,10 @@ CFLAGS  := $(CPU) -std=gnu11 -Os -g -ffile-prefix-map=$(CURDIR)=. -ffile-prefix-
 	   -D__SAMG55G19__ -DBOARD=USER_BOARD -DBOARD_HEADER='"board_$(BOARD_TYPE).h"' $(addprefix -I,$(INC))
 LDFLAGS := $(CPU) -nostartfiles -T linker.ld -Wl,--gc-sections,--nmagic
 
+# EXTRA adds compiler flags, for example make EXTRA=-Oz
+CFLAGS += $(EXTRA)
+LDFLAGS += $(EXTRA)
+
 $(OUT)/sob.o: CFLAGS += -ffp-contract=off # This ensures that the arithmetics stay consistent
 $(OUT)/system_samg55.o: CFLAGS += -DSystemInit=asf_SystemInit
 $(OUT)/identity.o: CFLAGS += -DBUILD_TIME=$(or $(SOURCE_DATE_EPOCH),$(shell date +%s))u
