@@ -8,6 +8,7 @@ This is an unofficial fork of [Borealis](https://github.com/Nyabsi/Borealis) by 
 | --- | --- |
 | A tracker on a weak USB port or hub asks for less power when the port keeps cutting out, instead of retrying 500 mA forever | Simulated only, **not tested on a tracker yet** |
 | An Index Controller no longer switches off because its battery voltage dips for a moment | Simulated only, **not tested on a controller yet** |
+| [Borealis Flasher](#borealis-flasher), an app to install Borealis with a button | Tested with pretend devices. **Not used on a real tracker yet** |
 | [Flash one device](#flashing-one-device-without-unplugging-the-others) while the others stay plugged in | Used once, on an Index Controller next to a plugged-in Index headset |
 | [Heat control for the Index headset](#heat-control-for-the-index-headset), added to Valve's firmware | Tested only in an emulator. Never flashed to a headset |
 | A table of [which FPGA file](#which-fpga-file) each device needs | The VIVE Tracker (2018) file was flashed to three trackers and the power saving turned on; tracking is not tested yet |
@@ -61,6 +62,22 @@ Look at the [Borealis Wiki](https://github.com/Nyabsi/Borealis/wiki) for further
 | eteeTracker SteamVR | TG0 | Tracker | ✅ |
 | VIVE Controller (2018) | HTC | Controller | ✅ |
 | Index Controller | Valve | Controller | ✅ |
+
+## Borealis Flasher
+
+An app for Windows and Linux that installs Borealis without a command line, for the VIVE Tracker 2.0 (2018), the VIVE Tracker 3.0 and the Index Controller.
+
+![Borealis Flasher with three trackers](docs/flasher.png)
+
+1. Install SteamVR, and close it. Its update program does the flashing.
+2. Start Borealis Flasher and plug in the device with a USB cable that carries data.
+3. Press *Install Borealis* and keep the cable in until it says it is done.
+
+It installs the original Borealis 1.0.0 and Aurora 1.0.0, downloaded from their own release pages and checked before use. It saves the calibration first, leaves headsets and other devices alone, and can finish an update that was interrupted. *Restore original* puts the maker's firmware back on a VIVE Tracker 2.0 or Index Controller, not on a 3.0 yet.
+
+Windows may warn that the app is from an unknown publisher, because it isn't signed. On Linux, the `steam-devices` package is needed, and nobody has flashed a device from there with it yet.
+
+From source: `python -m pip install hidapi customtkinter`, then `python tools/flasher.py`.
 
 ## Flashing one device without unplugging the others
 

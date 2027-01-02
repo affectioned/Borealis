@@ -1,0 +1,50 @@
+# Builds Borealis Flasher, the window for tools/flash.py, for Windows and Linux.
+name: Flasher
+
+on:
+  push:
+    paths: ['tools/**', '.github/workflows/flasher.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest Ubuntu there is, so the Linux app also runs on older systems
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libudev-dev libusb-1.0-0-dev fonts-noto-core xvfb imagemagick x11-apps
+      # without hooks-contrib: its hook for pyusb breaks our own usb.py
+      - run: |
+          python -m pip install hidapi==0.16.0 customtkinter==6.0.0 pyinstaller==6.22.3
+          python -m pip uninstall -y pyinstaller-hooks-contrib
+          pyinstaller --noconfirm --onefile --windowed --name "Borealis Flasher" --icon tools/flasher.ico --add-data tools/flasher.ico:. --add-data tools/flasher.png:. --collect-data customtkinter --hidden-import hid --paths tools tools/flasher.py
+      - name: See that it opens
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -s "-screen 0 900x800x24" bash -c '"dist/Borealis Flasher" & sleep 12; import -window root window.png; kill -0 $! && kill $!'
+          mv "dist/Borealis Flasher" dist/borealis-flasher
+          tar -C dist -czf "dist/borealis-flasher-linux.tar.gz" borealis-flasher && rm dist/borealis-flasher
+      - uses: actions/upload-artifact@v7
+        with:
+          name: borealis-flasher-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-window
+          path: window.png

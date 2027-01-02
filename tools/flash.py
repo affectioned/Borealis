@@ -14,7 +14,7 @@ Options: --dry-run   only show what would be done
 
 Headsets and anything else Borealis has no firmware for are refused. The device's calibration is saved in
 the current folder first. Close SteamVR, and keep the cable in until it says "done"."""
-import json, os, re, struct, subprocess, sys, time, zlib
+import glob, json, os, re, struct, subprocess, sys, time, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # usb.py, next to this
 from usb import PID, VID, Tracker, TrackerError, serials
 
@@ -28,6 +28,10 @@ BOARDS = [
     ('VIVE Tracker (2018)', 'vive_tracker', ('ice40cm_hdk_20181219v2_26.fw',), (0x84020000, 0x840200FF)),
     ('VIVE Tracker 3.0', 'vive_tracker_ver3', ('aurora-vive3.fw',), (0x84020100, 0x840201FF)),
 ]
+
+
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+say = print  # flasher.py puts its own here
 
 
 class Stop(Exception):
@@ -46,6 +50,16 @@ def read(serial):
 
 
 def usb_list(pid):
+    if sys.platform.startswith('linux'):
+        out = set()
+        for d in glob.glob('/sys/bus/usb/devices/*'):
+            try:
+                v, p, s = (open(os.path.join(d, n)).read().strip() for n in ('idVendor', 'idProduct', 'serial'))
+            except OSError:
+                continue
+            if (int(v, 16), int(p, 16)) == (VID, pid):
+                out.add(s)
+        return sorted(out)
     import hid
     return sorted({i.get('serial_number') or '?' for i in hid.enumerate(VID, pid)})
 
@@ -79,7 +93,7 @@ def pick_files(board, paths):
 def steamvr_running():
     if os.name != 'nt':
         return not subprocess.run(['pgrep', '-x', 'vrserver'], capture_output=True).returncode
-    r = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq vrserver.exe'], capture_output=True, text=True)
+    r = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq vrserver.exe'], capture_output=True, text=True, creationflags=NO_WINDOW)
     return 'vrserver.exe' in r.stdout
 
 
@@ -92,7 +106,7 @@ def wait_for(serial, pid, seconds):
     raise Stop('%s did not come back; unplug it, plug it in and try again' % serial)
 
 
-def save_calibration(serial):
+def save_calibration(serial, folder='.'):
     """as it is, for settings.py restore, and readable"""
     with Tracker(serial) as t:
         raw = t.settings_read()
@@ -103,29 +117,31 @@ def save_calibration(serial):
         fits = False
     if not fits:
         raise Stop('could not read the calibration, so nothing was flashed')
-    name = os.path.abspath('%s-config-%s' % (serial, time.strftime('%Y%m%d-%H%M%S')))
+    name = os.path.abspath(os.path.join(folder, '%s-config-%s' % (serial, time.strftime('%Y%m%d-%H%M%S'))))
     for path, data in ((name, raw), (name + '.json', text)):
         with open(path, 'xb') as f:
             f.write(data)
-    print('calibration saved:', name)
+    say('calibration saved: ' + name)
 
 
-def flash(serial, hwid, target, path, tool):
+def flash(serial, hwid, target, path, tool, resume=False):
+    """resume: an update was interrupted, so the device is in its bootloader already"""
     others = usb_list(BOOTLOADER_PID)
-    if others:
+    if others and not (resume and others == [serial]):
         raise Stop('already in the bootloader: %s. Unplug it first' % ', '.join(others))
-    print('flashing', target, 'with', os.path.basename(path), flush=True)
-    with Tracker(serial) as t:
-        t.restart(bootloader=True)
+    say('flashing %s with %s' % (target, os.path.basename(path)))
+    if not others:
+        with Tracker(serial) as t:
+            t.restart(bootloader=True)
     wait_for(serial, BOOTLOADER_PID, 20)
     if usb_list(BOOTLOADER_PID) != [serial]:
         raise Stop('another device went into the bootloader too; nothing was written')
     time.sleep(1)
     r = subprocess.run([tool, '-s', serial, '-mw3', '--hwid', '%08x' % hwid, '--via-bootloader', '--force-update',
-                        '--target=' + target, path], capture_output=True, timeout=180)
+                        '--target=' + target, path], capture_output=True, timeout=180, creationflags=NO_WINDOW)
     text = (r.stdout + r.stderr).decode('latin1')
     if 'uccessfully updated' not in text:
-        print(re.sub(r'\.{10,}', '...', text).strip()[-1500:])
+        say(re.sub(r'\.{10,}', '...', text).strip()[-1500:])
         raise Stop(target + ' was not confirmed')
     wait_for(serial, PID, 30)
     time.sleep(3)
