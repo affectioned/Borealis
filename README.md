@@ -10,7 +10,7 @@ This is an unofficial fork of [Borealis](https://github.com/Nyabsi/Borealis) by 
 | An Index Controller no longer switches off because its battery voltage dips for a moment | Simulated only, **not tested on a controller yet** |
 | [Borealis Flasher](#borealis-flasher), an app to install Borealis with a button | Used on Windows to install this fork's build on a VIVE Tracker 2.0. Restoring and finishing an interrupted update are tested with pretend devices only |
 | [Flash one device](#flashing-one-device-without-unplugging-the-others) while the others stay plugged in | Used once, on an Index Controller next to a plugged-in Index headset |
-| [Heat control for the Index headset](#heat-control-for-the-index-headset), added to Valve's firmware | Tested only in an emulator. Never flashed to a headset |
+| [Heat control for the Index headset](#heat-control-for-the-index-headset), added to Valve's firmware | Runs on one headset. Dimming, and how much it helps, is not tested in VR yet |
 | A table of [which FPGA file](#which-fpga-file) each device needs | The VIVE Tracker (2018) file was flashed to three trackers and the power saving turned on; tracking is not tested yet |
 
 ## Why isn't this in the original?
@@ -96,7 +96,7 @@ The Valve Index headset logs its video link, panels, audio and crashes, but only
 
 ## Heat control for the Index headset
 
-**Experimental: no headset has run this yet.** Don't flash it unless you can live with a headset that needs repair.
+**Experimental: one headset runs this, and it hasn't been tested in VR yet.** On that headset, putting Valve's firmware back worked, and three crashes in a row put it in recovery mode, where it can be flashed again.
 
 The Index headset measures the temperature at its display chip every 5 seconds, but Valve's firmware only records it. `tools/patch_headset.py` adds a small piece of code to your own copy of Valve's firmware (the 2021-06-15 version that SteamVR installs). Above 65 °C the screens dim one percent at a time, to 40 % less at 80 °C, and come back as it cools. It can only lower the brightness, and if the sensor fails, brightness goes back to normal. The limits can be changed.
 
