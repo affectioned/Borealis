@@ -130,6 +130,12 @@ LDFLAGS := $(CPU) -nostartfiles -T linker.ld -Wl,--gc-sections,--nmagic
 CFLAGS += $(EXTRA)
 LDFLAGS += $(EXTRA)
 
+# The Index Controller's build fills its 200 KB, so what isn't time critical is built for size.
+ifeq ($(BOARD_TYPE),index_controller)
+SMALL := $(sort $(shell find src/debug src/power src/led src/storage src/usb src/watchman src/radio src/system -name "*.c"))
+$(addprefix $(OUT)/,$(notdir $(SMALL:.c=.o))): CFLAGS += -Oz
+endif
+
 $(OUT)/sob.o: CFLAGS += -ffp-contract=off # This ensures that the arithmetics stay consistent
 $(OUT)/system_samg55.o: CFLAGS += -DSystemInit=asf_SystemInit
 $(OUT)/identity.o: CFLAGS += -DBUILD_TIME=$(or $(SOURCE_DATE_EPOCH),$(shell date +%s))u
