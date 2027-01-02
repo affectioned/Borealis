@@ -4,7 +4,9 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """A window for flash.py: pick a device, press a button. For Windows and Linux.
 
-Downloads the firmware itself, saves the device's calibration, and can finish an update that was interrupted."""
+Downloads the firmware itself, saves the device's calibration, and can finish an update that was interrupted.
+
+    flasher.py [--build FILE_OR_FOLDER]   install this build of Borealis instead of the released one"""
 import glob, json, os, queue, re, sys, threading, time, tkinter as tk
 import customtkinter as ctk
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -73,8 +75,8 @@ class Device:
 class Work:
     """everything that isn't the window, so it can be tested without one"""
 
-    def __init__(self, folder):
-        self.folder, self.known = folder, {}
+    def __init__(self, folder, build=None):
+        self.folder, self.known, self.build = folder, {}, build
         self.notes = os.path.join(folder, 'unfinished.json')
 
     def unfinished(self):
@@ -128,6 +130,11 @@ class Work:
         s = device.serial
         step(0)
         files = S.get(device.board, what, os.path.join(self.folder, 'firmware'))
+        if self.build and what == 'borealis':
+            ours = [f for f in F.pick_files(F.board_of(device.hwid), [self.build]) if f[0] == 'application']
+            if not ours:
+                raise F.Stop('no Borealis for the %s in %s' % (device.name, self.build))
+            files = [f for f in files if f[0] != 'application'] + ours
         if F.steamvr_running():
             raise F.Stop('SteamVR was opened. Close it and try again.')
         tool = find_tool()
@@ -173,7 +180,7 @@ class Window:
         except tk.TclError:
             pass
         self.text(r, 'Borealis Flasher', 26, TEXT, True).pack(anchor='w', padx=32, pady=(26, 0))
-        self.text(r, 'Open firmware for longer battery life', 13, DIM).pack(anchor='w', padx=32, pady=(2, 18))
+        self.text(r, 'Test build: ' + os.path.basename(os.path.normpath(work.build)) if work.build else 'Open firmware for longer battery life', 13, WARN if work.build else DIM).pack(anchor='w', padx=32, pady=(2, 18))
         self.text(r, 'Borealis and Aurora are made by Nyabsi. Unofficial, not by HTC or Valve.', 11, FAINT).pack(side='bottom', anchor='w', padx=32, pady=(8, 18))
         self.body = ctk.CTkFrame(r, fg_color=BLACK)
         self.body.pack(fill='both', expand=True, padx=32)
@@ -357,7 +364,10 @@ class Window:
 
 
 def main():
-    Window(Work(home())).root.mainloop()
+    a = sys.argv[1:]
+    if a and (len(a) != 2 or a[0] != '--build' or not os.path.exists(a[1])):
+        sys.exit(__doc__)
+    Window(Work(home(), os.path.abspath(a[1]) if a else None)).root.mainloop()
 
 
 if __name__ == '__main__':

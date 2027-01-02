@@ -6,9 +6,9 @@ This is an unofficial fork of [Borealis](https://github.com/Nyabsi/Borealis) by 
 
 | Change | Status |
 | --- | --- |
-| A tracker on a weak USB port or hub asks for less power when the port keeps cutting out, instead of retrying 500 mA forever | Simulated only, **not tested on a tracker yet** |
+| A tracker on a weak USB port or hub asks for less power when the port keeps cutting out, instead of retrying 500 mA forever | Tested on one VIVE Tracker 2.0, on a USB port that kept cutting out: from 5 power losses in 30 seconds to none in 45. It then gets just enough to hold its charge while it is on |
 | An Index Controller no longer switches off because its battery voltage dips for a moment | Simulated only, **not tested on a controller yet** |
-| [Borealis Flasher](#borealis-flasher), an app to install Borealis with a button | Tested with pretend devices. **Not used on a real tracker yet** |
+| [Borealis Flasher](#borealis-flasher), an app to install Borealis with a button | Used on Windows to install this fork's build on a VIVE Tracker 2.0. Restoring and finishing an interrupted update are tested with pretend devices only |
 | [Flash one device](#flashing-one-device-without-unplugging-the-others) while the others stay plugged in | Used once, on an Index Controller next to a plugged-in Index headset |
 | [Heat control for the Index headset](#heat-control-for-the-index-headset), added to Valve's firmware | Tested only in an emulator. Never flashed to a headset |
 | A table of [which FPGA file](#which-fpga-file) each device needs | The VIVE Tracker (2018) file was flashed to three trackers and the power saving turned on; tracking is not tested yet |
