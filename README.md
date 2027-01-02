@@ -9,6 +9,7 @@ This is an unofficial fork of [Borealis](https://github.com/Nyabsi/Borealis) by 
 | A tracker on a weak USB port or hub asks for less power when the port keeps cutting out, instead of retrying 500 mA forever | Simulated only, **not tested on a tracker yet** |
 | An Index Controller no longer switches off because its battery voltage dips for a moment | Simulated only, **not tested on a controller yet** |
 | [Flash one device](#flashing-one-device-without-unplugging-the-others) while the others stay plugged in | Used once, on an Index Controller next to a plugged-in Index headset |
+| [Heat control for the Index headset](#heat-control-for-the-index-headset), added to Valve's firmware | Tested only in an emulator. Never flashed to a headset |
 | A table of [which FPGA file](#which-fpga-file) each device needs | The VIVE Tracker (2018) file was flashed to three trackers and the power saving turned on; tracking is not tested yet |
 
 ## Why isn't this in the original?
@@ -75,6 +76,16 @@ Used once on a real Index Controller, for the application only. It knows the Ind
 ## Keeping the Index headset's log
 
 The Valve Index headset logs its video link, panels, audio and crashes, but only keeps the last 8 KB. `tools/headset_log.py run` saves new lines as they come, and `tools/headset_log.py report` lists what went wrong, with the DisplayPort errors SteamVR found at each start. It only reads, and works with Valve's firmware. Not tested while SteamVR runs yet.
+
+## Heat control for the Index headset
+
+**Experimental: no headset has run this yet.** Don't flash it unless you can live with a headset that needs repair.
+
+The Index headset measures the temperature at its display chip every 5 seconds, but Valve's firmware only records it. `tools/patch_headset.py` adds a small piece of code to your own copy of Valve's firmware (the 2021-06-15 version that SteamVR installs). Above 65 °C the screens dim one percent at a time, to 40 % less at 80 °C, and come back as it cools. It can only lower the brightness, and if the sensor fails, brightness goes back to normal. The limits can be changed.
+
+    python tools/patch_headset.py VALVE.fw headset-heat.fw --start 65 --full 80 --most 40
+
+It writes a new file and doesn't touch the headset. `headset/test_heat.py` runs Valve's backlight code in an emulator, stock and patched, and checks that a dimmed headset sets its backlight exactly as Valve's firmware does at that lower brightness.
 
 ## Which FPGA file?
 
