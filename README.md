@@ -72,6 +72,10 @@ python tools/flash.py LHR-XXXXXXXX path/to/aurora path/to/borealis
 
 Used once on a real Index Controller, for the application only. It knows the Index Controller, the VIVE Tracker (2018) and the VIVE Tracker 3.0.
 
+## Keeping the Index headset's log
+
+The Valve Index headset logs its video link, panels, audio and crashes, but only keeps the last 8 KB. `tools/headset_log.py run` saves new lines as they come, and `tools/headset_log.py report` lists what went wrong, with the DisplayPort errors SteamVR found at each start. It only reads, and works with Valve's firmware. Not tested while SteamVR runs yet.
+
 ## Which FPGA file?
 
 The Aurora download has a file for each of these devices. Flash it as `ice40`, as described in [Installing](https://github.com/Nyabsi/Borealis/wiki/Installing).
